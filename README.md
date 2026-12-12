@@ -1,4 +1,4 @@
-# Epic Free Games Claimer
+# Free Games Claimer
 
 Python scripts that claim free games on the Epic Games Store and on
 [GOG.com](#gogcom) for you. They drive your own browser with
