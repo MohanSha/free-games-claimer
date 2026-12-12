@@ -5,13 +5,14 @@ does and how people use it, see [README.md](README.md).
 
 ## Project overview
 
-A single-file Python script, `claim_epic_free_games.py`, that claims free
-items on the Epic Games Store by driving a real browser with Playwright (sync
-API). It normally attaches over the Chrome DevTools Protocol (`--cdp`) to an
-Edge or Chrome window the user is already signed in to.
+Two standalone Python scripts that claim free items by driving a real
+browser with Playwright (sync API). Both attach over the Chrome DevTools
+Protocol (`--cdp`) to an Edge or Chrome window the user is already signed in
+to.
 
 ```
-claim_epic_free_games.py   the whole tool
+claim_epic_free_games.py   Epic Games Store
+claim_gog_free_games.py    GOG.com
 README.md                  user documentation
 requirements.txt           playwright, requests
 AGENTS.md                  this file
@@ -44,6 +45,22 @@ newer than 3.9 (no `match`, no `X | Y` type unions at runtime).
 summary in `main()` counts anything else as `skipped/failed`, so keep those
 two exact strings if you change messages.
 
+### GOG (`claim_gog_free_games.py`)
+
+| Function | Role |
+| --- | --- |
+| `get_free_catalog()` | Public `catalog.gog.com/v1/catalog` with `price=between:0,0`, paged by 48. |
+| `owned_ids()` | `https://www.gog.com/user/data/games` fetched inside the signed-in page. Always add a cache-buster (`?_=Date.now()`); GOG serves stale lists otherwise. |
+| `add_to_cart()` | Product page: clicks `[selenium-id=AddToCartButton]` only if its text is exactly "Add to cart". In the cart = the product's own `[selenium-id=CheckoutButton]` ("Check out now"). Don't search for "in cart" text: the cart drop-down lists other games that way. |
+| `read_checkout()` / `checkout_free()` | `/en/checkout`: parses "Order total" and clicks "Get for free" only when the total has no non-zero digit. Success URL ends in `/checkout/<id>/complete`. |
+| `remove_blocked()` | Items needing a paid base game ("required to own X on GOG.com to be able to purchase and play Y") keep "Get for free" disabled even at a 0 total. Removes each named item from the cart. Cart rows have no stable ids: find the innermost visible container with the exact title and exactly one "Remove". The header cart drop-down has hidden "Remove" buttons too; ignore them. |
+| `fill_cart()` | Thread-per-tab cart filling, same pattern as Epic's `run_parallel()`. |
+| `handle_age_gate()` | GOG's `.age-gate` overlay covers mature titles and swallows clicks. Its Continue confirms the user is 18+: click it only with `--confirm-age`, otherwise wait for the user. |
+| `load_needs_base()` / `save_needs_base()` | `.gog_needs_base_game.json` (git-ignored): items removed at checkout because they need a base game, skipped on later runs unless `--retry-blocked`. |
+
+GOG's owned list can lag a completed order by 20–60 s; verification polls for
+up to 2 minutes before reporting anything as missing.
+
 ## Safety rules (must keep)
 
 These protect the user's account and money. Don't weaken them.
@@ -51,6 +68,11 @@ These protect the user's account and money. Don't weaken them.
 - **Only click buttons whose entire text is exactly `Get` or `Claim`.** Store
   pages also carry paid buttons ("Add to Cart", "Buy Now"). Never use
   substring or fuzzy matches for purchase buttons.
+- **GOG: only place orders whose total is 0.** Check the total at checkout
+  every time, stop if the cart holds anything paid, and never click "Buy
+  now", "Add series to cart", donation amounts, or "Gift this order".
+- **Age checks belong to the user.** Don't click an 18+ confirmation or fill
+  in a birth date unless the user opted in (`--confirm-age` on GOG).
 - **Never enter credentials, payment details, or a birth date.** Sign-in,
   age checks and captchas are left to the person at the browser.
 - **Never try to solve or bypass captchas or bot detection.** Wait, report,

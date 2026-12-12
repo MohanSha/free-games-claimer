@@ -1,7 +1,10 @@
 # Epic Free Games Claimer
 
-A Python script that claims free games on the Epic Games Store for you. It
-drives your own browser with [Playwright](https://playwright.dev/python/):
+Python scripts that claim free games on the Epic Games Store and on
+[GOG.com](#gogcom) for you. They drive your own browser with
+[Playwright](https://playwright.dev/python/).
+
+`claim_epic_free_games.py` has two modes:
 
 - **Weekly giveaway mode** (default): reads Epic's public giveaway feed and
   claims the games that are free right now.
@@ -112,6 +115,66 @@ For each item the script opens the store page in its own tab and then:
 - **Your password is never stored.** The login session lives in the browser
   profile folder (`~/edge-debug`, or `./epic_profile` for Option B), which is
   excluded from git.
+
+## GOG.com
+
+`claim_gog_free_games.py` claims every free title on
+[GOG](https://www.gog.com/en/games?order=asc:price) that isn't in your library
+yet (about 440 free games and packs, mostly demos and prologues).
+
+It uses the same debug Edge window. Sign in to gog.com in that window first,
+then:
+
+```bash
+# See which free titles you don't own yet (changes nothing)
+python3 claim_gog_free_games.py --check
+
+# Try it on 3 games
+python3 claim_gog_free_games.py --limit 3
+
+# Claim all of them
+python3 claim_gog_free_games.py
+```
+
+How it works:
+
+1. Reads all titles priced at 0 from GOG's public catalog, and your owned
+   games from your GOG account, and skips what you own.
+2. Adds the rest to your cart in batches of 25, using 4 tabs at once. It
+   clicks only each game's own **Add to cart** button, never "Buy now" or
+   "Add series to cart".
+3. Opens checkout, checks that the **order total is 0**, and clicks
+   **Get for free**. If the total isn't 0 it stops without ordering. It
+   never touches the donation or gift options.
+   Some free items are mods or toolkits that need a paid base game (for
+   example Baldur's Gate 3 Toolkit needs Baldur's Gate 3). GOG won't check
+   them out without the base game, so the script removes them from the cart
+   and reports which game each one needs. It remembers them in
+   `.gog_needs_base_game.json` (not committed) and skips them on later
+   runs; use `--retry-blocked` after buying a base game.
+
+Mature titles show GOG's **18+ notice**. Its Continue button confirms that
+you are 18 or older, so by default the script waits up to 3 minutes for you
+to click it in that tab. If you're 18+ and want the script to click it for
+you, add `--confirm-age`. Some of GOG's free 18+ titles are adult-content
+demos.
+4. Checks your library again and lists anything still missing. GOG's
+   owned-games list can take up to a minute to update after an order.
+
+If your cart already holds something that costs money, the script stops
+before adding anything. Empty the cart first.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `--check` | | Only list free titles you don't own |
+| `--confirm-age` | off | You're 18+: click Continue on GOG's 18+ notice for you |
+| `--retry-blocked` | off | Retry items remembered as needing a base game |
+| `--limit N` | `0` (all) | Claim at most N titles |
+| `--batch N` | `25` | Titles per checkout |
+| `--workers N` | `4` | Tabs adding to the cart at the same time |
+| `--types` | `game,pack` | GOG product types; add `dlc` for free DLC |
+| `--country` | `NO` | Store country for the catalog |
+| `--cdp URL` | `http://localhost:9222` | Debug browser address |
 
 ## Option B: separate browser profile
 

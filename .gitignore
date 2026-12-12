@@ -8,3 +8,6 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# GOG items remembered as needing a base game (per user)
+.gog_needs_base_game.json
