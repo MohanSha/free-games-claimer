@@ -1,0 +1,10 @@
+# Browser profile with your Epic login session (Option B). Never commit it.
+epic_profile/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# macOS
+.DS_Store
