@@ -75,9 +75,11 @@ up to 2 minutes before reporting anything as missing.
 "Play Game" / "Download" are `steam://` links that open the Steam client;
 never use them. Steam's "price 0" search also returns paid games such as
 Battlefield 6 whose box says "Add to Cart", so never click by search price
-alone. Steam rate-limits free licences to about 30 per hour (community
-figure); `--f2p` paces at 25/hour, waits an hour when refused, and stops after
-three refusals in a row. Keep the pacing; don't burst.
+alone. Steam rate-limits free licences but doesn't publish the limit
+(community reports say about 30 per hour). By the user's choice `--f2p` adds
+as fast as Steam accepts; two refusals in a row count as the limit: wait
+`--limit-wait` minutes, retry those games and continue. A single refusal
+followed by a success gets one retry at the end, then is skipped.
 
 ## Safety rules (must keep)
 

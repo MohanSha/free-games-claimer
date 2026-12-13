@@ -183,10 +183,11 @@ Steam that isn't in your account yet. These are the 100%-off deals whose store
 page has an **Add to Account** button.
 
 With `--f2p` it instead adds Steam's **free-to-play / free games** (about
-16,000) to your library, using the store's own **Add to Library** button. Steam
-allows only about 30 of these per hour, so the script adds 25 an hour: adding
-around 11,000 games takes roughly 19 days of running. Stop it any time; a
-re-run skips what you own.
+16,000) to your library, using the store's own **Add to Library** button. It adds
+games as fast as Steam accepts them (about one every 3 seconds). When Steam
+refuses two in a row (its rate limit, which Valve doesn't publish), it waits an
+hour, retries those games and carries on. Use `--per-hour N` to pace it
+instead. Stop it any time; a re-run skips what you own.
 
 Sign in to [store.steampowered.com](https://store.steampowered.com/) in the
 same debug Edge window, then run:
@@ -227,7 +228,7 @@ can run it again later.
 | `--check` | | Only list free-to-keep items you don't own |
 | `--delay` | `3` | Seconds between claims |
 | `--f2p` | off | Add free-to-play games instead of free-to-keep deals |
-| `--per-hour N` | `25` | `--f2p`: games added per hour |
+| `--per-hour N` | `0` (no pacing) | `--f2p`: pace to N games an hour |
 | `--limit N` | `0` (all) | `--f2p`: add at most N games |
 | `--limit-wait N` | `60` | `--f2p`: minutes to wait when Steam refuses |
 | `--refresh-list` | off | `--f2p`: download the free games list again |

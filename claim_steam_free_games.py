@@ -280,17 +280,23 @@ def add_to_library(page, item):
 
 
 def run_f2p(page, items, apps, pkgs, args):
-    """Add free-to-play games at a pace Steam accepts (about 30 licences an hour)."""
+    """Add free-to-play games as fast as Steam accepts them. When Steam returns an
+    error twice in a row (its rate limit), wait --limit-wait minutes, then retry
+    the refused games and carry on. --per-hour N paces it instead."""
+    from collections import deque
     skip = {} if args.retry_skipped else load_no_button()
     todo = [i for i in items if not is_owned(i, apps, pkgs) and i["appids"][0] not in skip]
     if args.limit:
         todo = todo[:args.limit]
-    gap = 3600 / max(args.per_hour, 1)
-    hours = len(todo) / max(args.per_hour, 1)
-    print(f"{len(items)} free games found, {len(todo)} to add "
-          f"(~{hours:.0f} h at {args.per_hour}/hour). Stop any time with Ctrl+C; "
-          "a re-run picks up where it left off.")
-    added = skipped = already = failed_in_row = 0
+    gap = 3600 / args.per_hour if args.per_hour > 0 else 0
+    total = len(todo)
+    pace = f"{args.per_hour}/hour" if gap else "as fast as Steam accepts, waiting when it refuses"
+    print(f"{len(items)} free games found, {total} to add ({pace}). Stop any time with "
+          "Ctrl+C; a re-run picks up where it left off.")
+    queue_ = deque(todo)
+    refused = []          # refused in the current streak; retried after the wait
+    retried = set()       # games already given a second chance
+    added = skipped = already = done = limits = 0
     started = time.time()
 
     def fmt(sec):
@@ -298,37 +304,57 @@ def run_f2p(page, items, apps, pkgs, args):
         d, h, m = sec // 86400, sec % 86400 // 3600, sec % 3600 // 60
         return f"{d}d {h}h" if d else f"{h}h {m}m" if h else f"{m}m {sec % 60}s"
 
-    for n, item in enumerate(todo, 1):
+    while queue_:
+        item = queue_.popleft()
         res = add_to_library(page, item)
-        left = len(todo) - n
-        eta = fmt(left * gap * (added / max(added + skipped + already, 1) or 1))
-        mark = {"added": "+ added", "owned": "= owned"}.get(res, res if res.startswith("LIMIT") else "- " + res)
-        print(f"[{n}/{len(todo)} {n * 100 // len(todo)}%] {mark:<28} {item['title'][:50]:<50} "
-              f"| added {added + (res == 'added')}, skipped {skipped + (res not in ('added', 'owned') and not res.startswith('LIMIT'))}"
-              f" | ~{eta} left", flush=True)
         if res == "added":
             added += 1
-            failed_in_row = 0
-            if left:
-                print(f"    waiting {fmt(gap)} (Steam allows ~30 a hour) - running {fmt(time.time() - started)}", flush=True)
-                time.sleep(gap)
+            done += 1
+            # A single refusal followed by a success was about that game, not the limit:
+            # give it one more try at the end.
+            for r in refused:
+                if r["url"] not in retried:
+                    retried.add(r["url"])
+                    queue_.append(r)
+                else:
+                    skipped += 1
+                    done += 1
+            refused = []
         elif res == "owned":
             already += 1
-            time.sleep(1.5)
+            done += 1
         elif res.startswith("LIMIT"):
-            failed_in_row += 1
-            if failed_in_row >= 3:
-                print("Steam keeps refusing; stopping. Run again later.")
-                break
-            print(f"    Steam refused; probably the hourly limit. Waiting {args.limit_wait} min...", flush=True)
-            time.sleep(args.limit_wait * 60)
+            refused.append(item)
         else:
             skipped += 1
+            done += 1
             if res.startswith("no Add to Library"):
                 skip[item["appids"][0]] = item["title"]
                 save_no_button(skip)
-            time.sleep(1.5)
-    print(f"\nAdded {added} free game(s) this run.")
+
+        elapsed = time.time() - started
+        eta = fmt(elapsed / done * (total - done)) if done else "?"
+        mark = {"added": "+ added", "owned": "= owned"}.get(
+            res, "! Steam refused" if res.startswith("LIMIT") else "- " + res)
+        print(f"[{done}/{total} {done * 100 // max(total, 1)}%] {mark:<28} {item['title'][:50]:<50} "
+              f"| added {added}, skipped {skipped}, waits {limits} | running {fmt(elapsed)}, ~{eta} left",
+              flush=True)
+        if res.startswith("LIMIT"):
+            print(f"    Steam said: {res[7:]}", flush=True)
+
+        if len(refused) >= 2:
+            limits += 1
+            until = time.strftime("%H:%M", time.localtime(time.time() + args.limit_wait * 60))
+            print(f"    Steam refused {len(refused)} in a row after {added} added: rate limit. "
+                  f"Waiting {args.limit_wait} min (until {until}), then retrying.", flush=True)
+            time.sleep(args.limit_wait * 60)
+            queue_.extendleft(reversed(refused))
+            refused = []
+        elif res == "added" and gap:
+            time.sleep(gap)
+        else:
+            time.sleep(1)
+    print(f"\nAdded {added} free game(s) this run; skipped {skipped}; waited for Steam {limits} time(s).")
     return 0
 
 
@@ -351,8 +377,8 @@ def main():
     ap.add_argument("--delay", type=float, default=3, help="seconds between claims (default 3)")
     ap.add_argument("--f2p", action="store_true",
                     help="add free-to-play games to your library instead of free-to-keep deals")
-    ap.add_argument("--per-hour", type=int, default=25,
-                    help="--f2p: games added per hour (default 25; Steam allows about 30)")
+    ap.add_argument("--per-hour", type=int, default=0,
+                    help="--f2p: pace to N games an hour (default 0: as fast as Steam accepts)")
     ap.add_argument("--limit-wait", type=int, default=60,
                     help="--f2p: minutes to wait when Steam refuses (default 60)")
     ap.add_argument("--limit", type=int, default=0, help="--f2p: add at most N games")
