@@ -11,3 +11,6 @@ __pycache__/
 
 # GOG items remembered as needing a base game (per user)
 .gog_needs_base_game.json
+.steam_no_free_license.json
+steam_free_games.csv
+.steam_free_games_list.json

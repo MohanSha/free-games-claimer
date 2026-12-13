@@ -1,7 +1,7 @@
 # Free Games Claimer
 
-Python scripts that claim free games on the Epic Games Store and on
-[GOG.com](#gogcom) for you. They drive your own browser with
+Python scripts that claim free games on the Epic Games Store,
+[GOG.com](#gogcom) and [Steam](#steam) for you. They drive your own browser with
 [Playwright](https://playwright.dev/python/).
 
 `claim_epic_free_games.py` has two modes:
@@ -174,6 +174,65 @@ before adding anything. Empty the cart first.
 | `--workers N` | `4` | Tabs adding to the cart at the same time |
 | `--types` | `game,pack` | GOG product types; add `dlc` for free DLC |
 | `--country` | `NO` | Store country for the catalog |
+| `--cdp URL` | `http://localhost:9222` | Debug browser address |
+
+## Steam
+
+`claim_steam_free_games.py` claims every **free-to-keep** game and DLC on
+Steam that isn't in your account yet. These are the 100%-off deals whose store
+page has an **Add to Account** button.
+
+With `--f2p` it instead adds Steam's **free-to-play / free games** (about
+16,000) to your library, using the store's own **Add to Library** button. Steam
+allows only about 30 of these per hour, so the script adds 25 an hour: adding
+around 11,000 games takes roughly 19 days of running. Stop it any time; a
+re-run skips what you own.
+
+Sign in to [store.steampowered.com](https://store.steampowered.com/) in the
+same debug Edge window, then run:
+
+```bash
+# See which free-to-keep items you don't own yet (changes nothing)
+python3 claim_steam_free_games.py --check
+
+# Claim them
+python3 claim_steam_free_games.py
+
+# Add every free-to-play game to your library (runs for days; keeps the Mac awake)
+caffeinate -i python3 claim_steam_free_games.py --f2p
+```
+
+The free games list is downloaded once and saved in
+`.steam_free_games_list.json`; it's downloaded again when it's over a day old
+or with `--refresh-list`. Games whose page has no Add to Library button are
+remembered in `.steam_no_free_license.json` and skipped next time.
+
+How it works:
+
+1. Reads Steam's search for items priced 0 that are on special, and your
+   owned apps from your Steam account, and skips what you own.
+2. Opens each store page and clicks **Add to Account** only inside a purchase
+   box that shows 100% off or a 0 price. It never clicks Add to Cart or Buy.
+3. Skips DLC whose base game you don't own; Steam refuses those ("There was a
+   problem adding this product"). They're listed as *not claimable*.
+4. Checks your owned list again and lists anything still missing.
+
+If a game has Steam's age check, pick your birth date in the browser; the
+script waits up to 3 minutes for you. Steam also limits how many free
+licences an account can add per hour; if it says so, the script stops and you
+can run it again later.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `--check` | | Only list free-to-keep items you don't own |
+| `--delay` | `3` | Seconds between claims |
+| `--f2p` | off | Add free-to-play games instead of free-to-keep deals |
+| `--per-hour N` | `25` | `--f2p`: games added per hour |
+| `--limit N` | `0` (all) | `--f2p`: add at most N games |
+| `--limit-wait N` | `60` | `--f2p`: minutes to wait when Steam refuses |
+| `--refresh-list` | off | `--f2p`: download the free games list again |
+| `--retry-skipped` | off | `--f2p`: retry games remembered as having no button |
+| `--country` | `NO` | Store country for the search |
 | `--cdp URL` | `http://localhost:9222` | Debug browser address |
 
 ## Option B: separate browser profile

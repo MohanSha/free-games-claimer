@@ -5,7 +5,7 @@ does and how people use it, see [README.md](README.md).
 
 ## Project overview
 
-Two standalone Python scripts that claim free items by driving a real
+Three standalone Python scripts that claim free items by driving a real
 browser with Playwright (sync API). Both attach over the Chrome DevTools
 Protocol (`--cdp`) to an Edge or Chrome window the user is already signed in
 to.
@@ -13,6 +13,7 @@ to.
 ```
 claim_epic_free_games.py   Epic Games Store
 claim_gog_free_games.py    GOG.com
+claim_steam_free_games.py  Steam
 README.md                  user documentation
 requirements.txt           playwright, requests
 AGENTS.md                  this file
@@ -61,13 +62,31 @@ two exact strings if you change messages.
 GOG's owned list can lag a completed order by 20–60 s; verification polls for
 up to 2 minutes before reporting anything as missing.
 
+### Steam (`claim_steam_free_games.py`)
+
+| Function | Notes |
+| --- | --- |
+| `get_giveaways()` | Public `store.steampowered.com/search/results/` with `maxprice=free&specials=1&infinite=1`, 100 per page. Row attributes carry `data-ds-appid` / `data-ds-packageid`. |
+| `owned()` | `/dynamicstore/userdata/` fetched inside the signed-in page (cache-buster added): `rgOwnedApps`, `rgOwnedPackages`. |
+| `base_game()` | DLC pages have a `.game_area_dlc_bubble` linking the base game. If it isn't owned, Steam refuses the licence, so skip before clicking. |
+| `claim()` | Clicks the link whose whole text is `Add to Account` only inside a `.game_area_purchase_game` box with `-100%`, a 0 final price or "free to keep" (`_FREE_BOX_JS`). It posts to `/freelicense/addfreelicense/`; the result page says "Oops, sorry! … problem adding this product" on failure. |
+| `add_to_library()` / `run_f2p()` | `--f2p`. Signed-in users see an "Add to Library" span in the purchase box of free games; the `AddFreeLicense(subid, name)` action is on a parent element's `onclick` (sometimes an `href`), not always an `<a>`. Success dialog: "has been added to your account". Free games list cached in `.steam_free_games_list.json` (24 h); no-button games in `.steam_no_free_license.json`. |
+
+"Play Game" / "Download" are `steam://` links that open the Steam client;
+never use them. Steam's "price 0" search also returns paid games such as
+Battlefield 6 whose box says "Add to Cart", so never click by search price
+alone. Steam rate-limits free licences to about 30 per hour (community
+figure); `--f2p` paces at 25/hour, waits an hour when refused, and stops after
+three refusals in a row. Keep the pacing; don't burst.
+
 ## Safety rules (must keep)
 
 These protect the user's account and money. Don't weaken them.
 
 - **Only click buttons whose entire text is exactly `Get` or `Claim`.** Store
   pages also carry paid buttons ("Add to Cart", "Buy Now"). Never use
-  substring or fuzzy matches for purchase buttons.
+  substring or fuzzy matches for purchase buttons. On Steam the only button
+  clicked is an exact `Add to Account` inside a 100%-off / 0-price box.
 - **GOG: only place orders whose total is 0.** Check the total at checkout
   every time, stop if the cart holds anything paid, and never click "Buy
   now", "Add series to cart", donation amounts, or "Gift this order".
@@ -86,7 +105,8 @@ These protect the user's account and money. Don't weaken them.
 
 There is no automated test suite; Epic's pages can only be checked live.
 
-- Always run `python3 -m py_compile claim_epic_free_games.py` after editing.
+- Always run `python3 -m py_compile` on the script you edited.
+- Steam: `python3 claim_steam_free_games.py --check` is read-only.
 - Prefer read-only checks first: connect over CDP, open a store page, and
   inspect buttons, dialogs and frames without clicking. Epic's markup has no
   stable `data-testid`s; match on roles and exact visible text.
