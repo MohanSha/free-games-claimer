@@ -301,6 +301,10 @@ def add_to_library(page, item):
     return "LIMIT: no answer from Steam after clicking"
 
 
+# Skip reasons that are usually a slow page rather than the game; tried once more.
+RETRY_LATER = {"page did not load", "Add to Library click timed out", "age check not passed"}
+
+
 def run_f2p(page, items, apps, pkgs, args):
     """Add free-to-play games as fast as Steam accepts them. When Steam returns an
     error twice in a row (its rate limit), wait --limit-wait minutes, then retry
@@ -329,6 +333,7 @@ def run_f2p(page, items, apps, pkgs, args):
     while queue_:
         item = queue_.popleft()
         res = add_to_library(page, item)
+        requeued = False
         if res == "added":
             added += 1
             done += 1
@@ -347,6 +352,11 @@ def run_f2p(page, items, apps, pkgs, args):
             done += 1
         elif res.startswith("LIMIT"):
             refused.append(item)
+        elif res in RETRY_LATER and item["url"] not in retried:
+            # Usually a slow page, not the game: one more try at the end of the run.
+            retried.add(item["url"])
+            queue_.append(item)
+            requeued = True
         else:
             skipped += 1
             done += 1
@@ -357,7 +367,8 @@ def run_f2p(page, items, apps, pkgs, args):
         elapsed = time.time() - started
         eta = fmt(elapsed / done * (total - done)) if done else "?"
         mark = {"added": "+ added", "owned": "= owned"}.get(
-            res, "! Steam refused" if res.startswith("LIMIT") else "- " + res)
+            res, "! Steam refused" if res.startswith("LIMIT") else
+            f"~ retry: {res}" if requeued else "- " + res)
         print(f"[{done}/{total} {done * 100 // max(total, 1)}%] {mark:<28} {item['title'][:50]:<50} "
               f"| added {added}, skipped {skipped}, waits {limits} | running {fmt(elapsed)}, ~{eta} left",
               flush=True)
