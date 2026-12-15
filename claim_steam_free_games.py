@@ -262,7 +262,10 @@ def add_to_library(page, item):
       return null; }""")
     if not target:
         return "no Add to Library button"
-    page.locator('[data-claimer="1"]').first.click()
+    try:
+        page.locator('[data-claimer="1"]').first.click(timeout=30000)
+    except PWTimeout:
+        return "Add to Library click timed out"
     deadline = time.time() + 30
     while time.time() < deadline:
         time.sleep(1)
