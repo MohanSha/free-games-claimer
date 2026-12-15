@@ -35,6 +35,7 @@ import time
 from pathlib import Path
 
 import requests
+from playwright.sync_api import Error as PWError
 from playwright.sync_api import TimeoutError as PWTimeout
 from playwright.sync_api import sync_playwright
 
@@ -176,11 +177,25 @@ def base_game(page):
       return m ? [+m[1], a.innerText.trim()] : null; }""")
 
 
+def open_page(page, url):
+    """Load a store page. A late reload from the previous page (the OK click)
+    can interrupt or abort the load, so try once more before giving up."""
+    for attempt in range(2):
+        try:
+            page.goto(url, wait_until="domcontentloaded", timeout=60000)
+            return True
+        except PWTimeout:
+            return False
+        except PWError:
+            if attempt:
+                return False
+            time.sleep(3)
+    return False
+
+
 def claim(page, item, apps):
     """Returns 'claimed', 'owned', or a reason it wasn't claimed."""
-    try:
-        page.goto(item["url"], wait_until="domcontentloaded", timeout=60000)
-    except PWTimeout:
+    if not open_page(page, item["url"]):
         return "page did not load"
     if not wait_age_gate(page, item["title"]):
         return "age check not passed"
@@ -235,9 +250,7 @@ def save_no_button(data):
 def add_to_library(page, item):
     """Free-to-play game: click Steam's own 'Add to Library' (AddFreeLicense).
     Returns 'added', 'owned', 'LIMIT: <Steam's message>' or a reason it has no button."""
-    try:
-        page.goto(item["url"], wait_until="domcontentloaded", timeout=60000)
-    except PWTimeout:
+    if not open_page(page, item["url"]):
         return "page did not load"
     if not wait_age_gate(page, item["title"]):
         return "age check not passed"
