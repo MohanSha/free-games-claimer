@@ -272,7 +272,13 @@ def add_to_library(page, item):
         text = dlg.first.inner_text().strip()
         ok = page.locator(".newmodal .btn_green_steamui, .newmodal .btn_grey_steamui", has_text="OK")
         if ok.count():
-            ok.first.click()
+            # OK reloads the page. The result is already decided by the dialog text,
+            # so don't wait for that navigation: on a slow machine it can outlast
+            # the click timeout and crash the run after a successful add.
+            try:
+                ok.first.click(timeout=10000, no_wait_after=True)
+            except PWTimeout:
+                pass
         if "has been added to your account" in text:
             return "added"
         return "LIMIT: " + " ".join(text.split())[:200]
@@ -400,7 +406,7 @@ def main():
         ctx = browser.contexts[0]
         page = ctx.new_page()
         try:
-            page.goto("https://store.steampowered.com/", wait_until="domcontentloaded")
+            page.goto("https://store.steampowered.com/", wait_until="domcontentloaded", timeout=60000)
             if not signed_in(page):
                 sys.exit("Not signed in to Steam. Sign in to store.steampowered.com in the Edge window and run again.")
             apps, pkgs = owned(page)
