@@ -30,6 +30,7 @@ Run:
 import argparse
 import json
 import re
+import signal
 import sys
 import time
 from pathlib import Path
@@ -429,7 +430,10 @@ def main():
         print(f"Steam has {len(items)} free-to-keep item(s) right now.")
 
     with sync_playwright() as p:
-        browser = p.chromium.connect_over_cdp(args.cdp)
+        # systemd stops the run with SIGTERM: exit normally so the tab gets closed.
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+        # Attaching walks every open tab, which is slow on a small VM.
+        browser = p.chromium.connect_over_cdp(args.cdp, timeout=120000)
         ctx = browser.contexts[0]
         page = ctx.new_page()
         try:
