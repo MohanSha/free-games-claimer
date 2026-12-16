@@ -286,7 +286,13 @@ def add_to_library(page, item):
         dlg = page.locator(".newmodal")
         if not dlg.count():
             continue
-        text = dlg.first.inner_text().strip()
+        try:
+            text = dlg.first.inner_text(timeout=5000).strip()
+        except PWError:
+            # The dialog went away or stalled mid-render (slow machine): look again.
+            # If no readable answer comes by the deadline, it counts as a refusal,
+            # and the game gets another try later.
+            continue
         ok = page.locator(".newmodal .btn_green_steamui, .newmodal .btn_grey_steamui", has_text="OK")
         if ok.count():
             # OK reloads the page. The result is already decided by the dialog text,
@@ -294,7 +300,7 @@ def add_to_library(page, item):
             # the click timeout and crash the run after a successful add.
             try:
                 ok.first.click(timeout=10000, no_wait_after=True)
-            except PWTimeout:
+            except PWError:
                 pass
         if "has been added to your account" in text:
             return "added"
