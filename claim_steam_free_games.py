@@ -408,12 +408,12 @@ def connect(cdp):
     except (OSError, requests.RequestException):
         pass
     try:
-        targets = requests.get(cdp.rstrip("/") + "/json/list", timeout=5).json()
+        targets = requests.get(cdp.rstrip("/") + "/json/list", timeout=30).json()
     except requests.RequestException:
         sys.exit(f"No debug browser at {cdp}. Start it with:\n  open -na \"Microsoft Edge\" --args "
                  "--remote-debugging-port=9222 --user-data-dir=$HOME/edge-debug")
     if not any(t.get("type") == "page" for t in targets):
-        requests.put(cdp.rstrip("/") + "/json/new?https://store.steampowered.com/", timeout=5)
+        requests.put(cdp.rstrip("/") + "/json/new?https://store.steampowered.com/", timeout=30)
 
 
 def main():
