@@ -30,7 +30,6 @@ Run:
 import argparse
 import json
 import re
-import signal
 import sys
 import time
 from pathlib import Path
@@ -398,7 +397,16 @@ def run_f2p(page, items, apps, pkgs, args):
     return 0
 
 
+TAB_FILE = Path(__file__).parent / ".steam_claimer_tab"
+
+
 def connect(cdp):
+    # A run that was killed or crashed can leave its tab open; each leftover tab
+    # makes attaching slower. Close it by id over plain HTTP before attaching.
+    try:
+        requests.get(cdp.rstrip("/") + "/json/close/" + TAB_FILE.read_text().strip(), timeout=10)
+    except (OSError, requests.RequestException):
+        pass
     try:
         targets = requests.get(cdp.rstrip("/") + "/json/list", timeout=5).json()
     except requests.RequestException:
@@ -436,12 +444,15 @@ def main():
         print(f"Steam has {len(items)} free-to-keep item(s) right now.")
 
     with sync_playwright() as p:
-        # systemd stops the run with SIGTERM: exit normally so the tab gets closed.
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
         # Attaching walks every open tab, which is slow on a small VM.
         browser = p.chromium.connect_over_cdp(args.cdp, timeout=120000)
         ctx = browser.contexts[0]
         page = ctx.new_page()
+        try:
+            info = ctx.new_cdp_session(page).send("Target.getTargetInfo")
+            TAB_FILE.write_text(info["targetInfo"]["targetId"])
+        except Exception:
+            pass
         try:
             page.goto("https://store.steampowered.com/", wait_until="domcontentloaded", timeout=60000)
             if not signed_in(page):

@@ -14,3 +14,4 @@ __pycache__/
 .steam_no_free_license.json
 steam_free_games.csv
 .steam_free_games_list.json
+.steam_claimer_tab
