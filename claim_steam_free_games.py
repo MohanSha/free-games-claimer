@@ -386,6 +386,12 @@ def run_f2p(page, items, apps, pkgs, args):
             until = time.strftime("%H:%M", time.localtime(time.time() + args.limit_wait * 60))
             print(f"    Steam refused {len(refused)} in a row after {added} added: rate limit. "
                   f"Waiting {args.limit_wait} min (until {until}), then retrying.", flush=True)
+            # Leave the store page while waiting, so the browser goes idle and other
+            # work on the machine (e.g. a small VM's other services) gets the CPU.
+            try:
+                page.goto("about:blank", timeout=30000)
+            except PWError:
+                pass
             time.sleep(args.limit_wait * 60)
             queue_.extendleft(reversed(refused))
             refused = []
